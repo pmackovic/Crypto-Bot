@@ -69,6 +69,17 @@ export interface Ticker {
   timestamp: string
 }
 
+export interface Kline {
+  symbol: string
+  openTime: string
+  open: number
+  high: number
+  low: number
+  close: number
+  volume: number
+  turnover: number
+}
+
 export interface OrderBookLevel {
   price: number
   quantity: number

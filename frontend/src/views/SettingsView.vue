@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useBotStore } from '@/stores/bot'
 import { useCredentialsStore } from '@/stores/credentials'
 import { useHealthStore } from '@/stores/health'
 import { useSetupStore } from '@/stores/setup'
 import ApiCredentialForm from '@/components/ApiCredentialForm.vue'
 import LiveModeSwitch from '@/components/LiveModeSwitch.vue'
+import SymbolSelector from '@/components/SymbolSelector.vue'
 import Tooltip from '@/components/Tooltip.vue'
 
 const bot = useBotStore()
@@ -13,22 +14,15 @@ const credentials = useCredentialsStore()
 const health = useHealthStore()
 const setup = useSetupStore()
 
-const watchedInput = ref('')
+const watchedSymbols = ref<string[]>([])
 const pollInput = ref<number>(5000)
 const defaultSymbol = ref<string>('BTCUSDT')
 const maxNotional = ref<number>(100)
 
-const watchedSymbols = computed(() =>
-  watchedInput.value
-    .split(/[,\s]+/)
-    .map((s) => s.trim().toUpperCase())
-    .filter(Boolean),
-)
-
 onMounted(async () => {
   await Promise.all([bot.refresh(), credentials.refresh(), health.refresh(), setup.refresh()])
   if (bot.config) {
-    watchedInput.value = bot.config.watchedSymbols.join(', ')
+    watchedSymbols.value = [...bot.config.watchedSymbols]
     pollInput.value = bot.config.pollIntervalMs
     defaultSymbol.value = bot.config.defaultSymbol
     maxNotional.value = bot.config.maxOrderNotional
@@ -39,7 +33,7 @@ watch(
   () => bot.config,
   (cfg) => {
     if (!cfg) return
-    watchedInput.value = cfg.watchedSymbols.join(', ')
+    watchedSymbols.value = [...cfg.watchedSymbols]
     pollInput.value = cfg.pollIntervalMs
     defaultSymbol.value = cfg.defaultSymbol
     maxNotional.value = cfg.maxOrderNotional
@@ -70,7 +64,9 @@ async function saveBot() {
     <div class="panel">
       <h2>
         Bybit API Credentials
-        <Tooltip text="API keys let CryptoBot read your balance and place orders on your behalf. They're encrypted on your computer and never leave it." />
+        <Tooltip
+          text="API keys let CryptoBot read your balance and place orders on your behalf. They're encrypted on your computer and never leave it."
+        />
       </h2>
       <p class="text-dim">
         You'll have separate keys for <strong class="text-green">Practice Mode</strong> (testnet)
@@ -109,14 +105,19 @@ async function saveBot() {
     <div class="panel">
       <h2>
         Bot Settings
-        <Tooltip text="Settings that control how the trading bot watches the market and limits each order. The bot only acts when 'Bot status' is RUNNING and at least one strategy is enabled." />
+        <Tooltip
+          text="Settings that control how the trading bot watches the market and limits each order. The bot only acts when 'Bot status' is RUNNING and at least one strategy is enabled."
+        />
       </h2>
       <div v-if="bot.error" class="error">{{ bot.error }}</div>
       <div v-if="bot.config">
         <div class="row" style="justify-content: space-between; margin-bottom: 12px">
           <div>
             <strong>Bot status:</strong>
-            <span :class="bot.config.isRunning ? 'text-green' : 'text-dim'" style="margin-left: 6px">
+            <span
+              :class="bot.config.isRunning ? 'text-green' : 'text-dim'"
+              style="margin-left: 6px"
+            >
               {{ bot.config.isRunning ? 'RUNNING' : 'STOPPED' }}
             </span>
             <p class="text-dim" style="margin: 4px 0 0; font-size: 12px">
@@ -134,26 +135,32 @@ async function saveBot() {
               Default coin
               <Tooltip text="The coin Buy &amp; Sell and Live Prices open with by default." />
             </span>
-            <input v-model="defaultSymbol" type="text" />
+            <SymbolSelector v-model="defaultSymbol" />
           </label>
           <label>
             <span class="row" style="gap: 4px; align-items: center">
               Check market every (ms)
-              <Tooltip text="How often the bot wakes up to check prices and ask each strategy 'Buy, sell, or do nothing?'. 5000 = 5 seconds." />
+              <Tooltip
+                text="How often the bot wakes up to check prices and ask each strategy 'Buy, sell, or do nothing?'. 5000 = 5 seconds."
+              />
             </span>
             <input v-model.number="pollInput" type="number" min="250" />
           </label>
           <label style="grid-column: span 2">
             <span class="row" style="gap: 4px; align-items: center">
-              Coins to watch (comma-separated)
-              <Tooltip text="The coins shown on the Home page and fed to the bot's strategies. Example: BTCUSDT, ETHUSDT, SOLUSDT" />
+              Coins to watch
+              <Tooltip
+                text="The coins shown on the Home page and fed to the bot's strategies. Search and add as many as you like."
+              />
             </span>
-            <input v-model="watchedInput" type="text" />
+            <SymbolSelector v-model="watchedSymbols" multiple />
           </label>
           <label>
             <span class="row" style="gap: 4px; align-items: center">
               Max order size (USDT)
-              <Tooltip text="The largest amount the bot is allowed to spend per order. Manually placed orders are also subject to this cap. Set to 0 to disable the cap." />
+              <Tooltip
+                text="The largest amount the bot is allowed to spend per order. Manually placed orders are also subject to this cap. Set to 0 to disable the cap."
+              />
             </span>
             <input v-model.number="maxNotional" type="number" min="0" step="any" />
           </label>

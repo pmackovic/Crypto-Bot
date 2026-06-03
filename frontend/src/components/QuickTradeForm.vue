@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useMarketStore } from '@/stores/market'
 import { useOrdersStore } from '@/stores/orders'
 import Tooltip from './Tooltip.vue'
 
 const props = defineProps<{ symbol: string; lastPrice?: number | null }>()
 const orders = useOrdersStore()
+const market = useMarketStore()
 
 const side = ref<'Buy' | 'Sell'>('Buy')
 const usdtAmount = ref<string>('25')
@@ -12,7 +14,11 @@ const submitting = ref(false)
 const successMsg = ref<string | null>(null)
 const presets = [10, 25, 100, 500]
 
-const baseAsset = computed(() => props.symbol.replace(/USDT$/i, ''))
+const instrument = computed(() => market.instrumentFor(props.symbol))
+const baseAsset = computed(() => instrument.value?.baseAsset ?? props.symbol)
+const quoteAsset = computed(() => instrument.value?.quoteAsset ?? 'USDT')
+const isUsdQuote = computed(() => /^(USDT|USDC|USD|DAI|BUSD|TUSD|FDUSD)$/i.test(quoteAsset.value))
+const amountPrefix = computed(() => (isUsdQuote.value ? '$' : quoteAsset.value))
 
 async function submit() {
   successMsg.value = null
@@ -39,37 +45,48 @@ async function submit() {
         type="button"
         :class="['side-btn', 'buy', { active: side === 'Buy' }]"
         @click="side = 'Buy'"
-      >Buy {{ baseAsset }}</button>
+      >
+        Buy {{ baseAsset }}
+      </button>
       <button
         type="button"
         :class="['side-btn', 'sell', { active: side === 'Sell' }]"
         @click="side = 'Sell'"
-      >Sell {{ baseAsset }}</button>
+      >
+        Sell {{ baseAsset }}
+      </button>
     </div>
 
     <label>
       <span class="row" style="gap: 4px; align-items: center">
-        Amount in USDT
-        <Tooltip text="USDT (Tether) is a stablecoin pegged to the US dollar. $1 USDT ≈ $1." />
+        Amount in {{ quoteAsset }}
+        <Tooltip
+          :text="`Spend this amount of ${quoteAsset} to buy ${baseAsset}, or receive this much ${quoteAsset} when selling.`"
+        />
       </span>
       <div class="row" style="gap: 6px">
-        <span class="prefix">$</span>
+        <span class="prefix">{{ amountPrefix }}</span>
         <input v-model="usdtAmount" type="text" inputmode="decimal" />
       </div>
     </label>
 
     <div class="presets">
-      <button v-for="p in presets" :key="p" type="button" @click="usdtAmount = String(p)">${{ p }}</button>
+      <button v-for="p in presets" :key="p" type="button" @click="usdtAmount = String(p)">
+        {{ amountPrefix }}{{ p }}
+      </button>
     </div>
 
     <p v-if="lastPrice" class="text-dim summary">
       <span v-if="side === 'Buy'">
-        Approx <strong>{{ (Number(usdtAmount) / lastPrice || 0).toFixed(6) }} {{ baseAsset }}</strong>
-        at ~${{ lastPrice.toLocaleString() }} per {{ baseAsset }}.
+        Approx
+        <strong>{{ (Number(usdtAmount) / lastPrice || 0).toFixed(6) }} {{ baseAsset }}</strong> at
+        ~{{ amountPrefix }}{{ lastPrice.toLocaleString() }} per {{ baseAsset }}.
       </span>
       <span v-else>
-        Sell ~<strong>{{ (Number(usdtAmount) / lastPrice || 0).toFixed(6) }} {{ baseAsset }}</strong>
-        to receive ~${{ Number(usdtAmount).toLocaleString() }}.
+        Sell ~<strong
+          >{{ (Number(usdtAmount) / lastPrice || 0).toFixed(6) }} {{ baseAsset }}</strong
+        >
+        to receive ~{{ amountPrefix }}{{ Number(usdtAmount).toLocaleString() }}.
       </span>
     </p>
 
@@ -81,7 +98,11 @@ async function submit() {
       :class="['primary', 'submit', side === 'Buy' ? 'go-buy' : 'go-sell']"
       :disabled="submitting || !Number(usdtAmount)"
     >
-      {{ submitting ? 'Placing…' : `${side === 'Buy' ? 'Buy' : 'Sell'} $${usdtAmount} of ${baseAsset}` }}
+      {{
+        submitting
+          ? 'Placing…'
+          : `${side === 'Buy' ? 'Buy' : 'Sell'} ${amountPrefix}${usdtAmount} of ${baseAsset}`
+      }}
     </button>
   </form>
 </template>
@@ -93,7 +114,9 @@ async function submit() {
   gap: 12px;
 }
 
-.toggle { gap: 8px; }
+.toggle {
+  gap: 8px;
+}
 
 .side-btn {
   flex: 1;
@@ -141,9 +164,20 @@ async function submit() {
   margin: 4px 0 0;
 }
 
-.submit { padding: 12px; font-size: 14px; }
-.go-buy { background: var(--green); border-color: var(--green); color: #0d1117; }
-.go-sell { background: var(--red); border-color: var(--red); color: white; }
+.submit {
+  padding: 12px;
+  font-size: 14px;
+}
+.go-buy {
+  background: var(--green);
+  border-color: var(--green);
+  color: #0d1117;
+}
+.go-sell {
+  background: var(--red);
+  border-color: var(--red);
+  color: white;
+}
 
 .success {
   color: var(--green);

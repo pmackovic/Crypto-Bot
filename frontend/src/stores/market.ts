@@ -26,6 +26,12 @@ export const useMarketStore = defineStore('market', () => {
     }
   }
 
+  function instrumentFor(symbol: string): SymbolInfo | undefined {
+    if (!symbol) return undefined
+    const upper = symbol.toUpperCase()
+    return instruments.value.find((i) => i.symbol.toUpperCase() === upper)
+  }
+
   async function snapshotTickers(symbols: string[]): Promise<void> {
     if (!symbols.length) return
     try {
@@ -78,6 +84,7 @@ export const useMarketStore = defineStore('market', () => {
     loading,
     error,
     loadInstruments,
+    instrumentFor,
     snapshotTickers,
     watchTicker,
     unwatchTicker,

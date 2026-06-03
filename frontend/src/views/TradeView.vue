@@ -6,7 +6,9 @@ import { useMarketStore } from '@/stores/market'
 import { useOrdersStore } from '@/stores/orders'
 import { useSetupStore } from '@/stores/setup'
 import OrderForm from '@/components/OrderForm.vue'
+import PriceChart from '@/components/PriceChart.vue'
 import QuickTradeForm from '@/components/QuickTradeForm.vue'
+import SymbolSelector from '@/components/SymbolSelector.vue'
 import Tooltip from '@/components/Tooltip.vue'
 
 const bot = useBotStore()
@@ -19,12 +21,11 @@ const symbol = ref('BTCUSDT')
 const showAdvanced = ref(false)
 
 const ticker = computed(() => market.tickers[symbol.value])
-const baseAsset = computed(() => symbol.value.replace(/USDT$/i, ''))
+const baseAsset = computed(() => market.instrumentFor(symbol.value)?.baseAsset ?? symbol.value)
+const quoteAsset = computed(() => market.instrumentFor(symbol.value)?.quoteAsset ?? 'USDT')
 const hasMatchingCredentials = computed(() =>
   credentials.items.some((c) => c.isActive && c.isTestnet === !setup.isLive),
 )
-
-const popularSymbols = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT', 'BNBUSDT']
 
 async function refresh() {
   await orders.refresh(symbol.value)
@@ -61,17 +62,28 @@ onBeforeUnmount(() => {
         <div>
           <h2 style="margin: 0">Buy &amp; Sell</h2>
           <p class="text-dim" style="margin: 4px 0 0; font-size: 13px">
-            <span v-if="setup.isLive" class="text-red"><strong>Live Trading</strong> — orders use real money.</span>
-            <span v-else class="text-green"><strong>Practice Mode</strong> — no real money at risk.</span>
+            <span v-if="setup.isLive" class="text-red"
+              ><strong>Live Trading</strong> — orders use real money.</span
+            >
+            <span v-else class="text-green"
+              ><strong>Practice Mode</strong> — no real money at risk.</span
+            >
           </p>
         </div>
         <div class="row" style="gap: 8px; flex-wrap: wrap; justify-content: flex-end">
-          <button v-for="s in popularSymbols" :key="s" :class="{ primary: symbol === s }" @click="symbol = s">
-            {{ s.replace('USDT', '') }}
-          </button>
-          <input v-model="symbol" type="text" style="text-transform: uppercase; width: 110px" />
+          <SymbolSelector v-model="symbol" />
         </div>
       </div>
+    </div>
+
+    <div class="panel">
+      <h2 style="margin: 0 0 8px">
+        {{ baseAsset }} price
+        <Tooltip
+          text="Candlestick chart of price over time. Each candle is green if price rose over that period, red if it fell. Pick a timeframe above the chart."
+        />
+      </h2>
+      <PriceChart :symbol="symbol" />
     </div>
 
     <div class="grid-2">
@@ -79,7 +91,9 @@ onBeforeUnmount(() => {
         <div class="row" style="justify-content: space-between; align-items: center">
           <h2 style="margin: 0">
             Trade {{ baseAsset }}
-            <Tooltip text="Spend USDT to buy this coin, or sell some of this coin to receive USDT back. Uses Market orders so they fill at the current price." />
+            <Tooltip
+              :text="`Spend ${quoteAsset} to buy this coin, or sell some of this coin to receive ${quoteAsset} back. Uses Market orders so they fill at the current price.`"
+            />
           </h2>
           <label class="checkbox advanced-toggle">
             <input v-model="showAdvanced" type="checkbox" />
@@ -107,7 +121,9 @@ onBeforeUnmount(() => {
         <div class="row" style="justify-content: space-between">
           <h2 style="margin: 0">
             Open Orders
-            <Tooltip text="Orders that haven't fully filled yet. Cancel any time. Market orders usually fill instantly so they rarely appear here." />
+            <Tooltip
+              text="Orders that haven't fully filled yet. Cancel any time. Market orders usually fill instantly so they rarely appear here."
+            />
           </h2>
           <button @click="refresh" :disabled="!hasMatchingCredentials">Refresh</button>
         </div>
