@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using CryptoBot.Contracts;
 using CryptoBot.Persistence;
@@ -19,6 +20,20 @@ public sealed class StrategyRegistry
 
     public IReadOnlyList<IStrategy> All => _strategies.ToList();
 
+    /// <summary>Serializes a strategy's declared parameter defaults to a JSON object of string values.</summary>
+    public static string DefaultParametersJson(IStrategy strategy)
+    {
+        var defaults = strategy.Parameters.ToDictionary(
+            p => p.Key,
+            p => p.Default.ToString(CultureInfo.InvariantCulture));
+        return JsonSerializer.Serialize(defaults);
+    }
+
+    private static string EffectiveParametersJson(IStrategy strategy, StrategyConfig? cfg) =>
+        string.IsNullOrWhiteSpace(cfg?.ParametersJson) || cfg!.ParametersJson == "{}"
+            ? DefaultParametersJson(strategy)
+            : cfg.ParametersJson;
+
     public async Task<IReadOnlyList<StrategyView>> ListAsync(CancellationToken ct = default)
     {
         await using var scope = _services.CreateAsyncScope();
@@ -31,8 +46,11 @@ public sealed class StrategyRegistry
             configs.TryGetValue(s.Name, out var cfg);
             views.Add(new StrategyView(
                 s.Name,
+                s.Title,
+                s.Description,
                 cfg?.Enabled ?? false,
-                cfg?.ParametersJson ?? "{}",
+                EffectiveParametersJson(s, cfg),
+                s.Parameters,
                 cfg?.LastEvaluatedUtc,
                 cfg?.LastSignal));
         }
@@ -49,7 +67,7 @@ public sealed class StrategyRegistry
         var row = await db.StrategyConfigs.FirstOrDefaultAsync(s => s.Name == name, ct);
         if (row is null)
         {
-            row = new StrategyConfig { Name = name };
+            row = new StrategyConfig { Name = name, ParametersJson = DefaultParametersJson(strategy) };
             db.StrategyConfigs.Add(row);
         }
 
@@ -64,6 +82,14 @@ public sealed class StrategyRegistry
         row.UpdatedUtc = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);
 
-        return new StrategyView(strategy.Name, row.Enabled, row.ParametersJson, row.LastEvaluatedUtc, row.LastSignal);
+        return new StrategyView(
+            strategy.Name,
+            strategy.Title,
+            strategy.Description,
+            row.Enabled,
+            EffectiveParametersJson(strategy, row),
+            strategy.Parameters,
+            row.LastEvaluatedUtc,
+            row.LastSignal);
     }
 }

@@ -130,10 +130,24 @@ export interface OrderDto {
   updatedAt: string
 }
 
+export interface StrategyParameterInfo {
+  key: string
+  label: string
+  help: string
+  default: number
+  min: number
+  max: number
+  step: number
+  unit: string
+}
+
 export interface StrategyView {
   name: string
+  title: string
+  description: string
   enabled: boolean
   parametersJson: string
+  parameters: StrategyParameterInfo[]
   lastEvaluatedUtc: string | null
   lastSignal: string | null
 }

@@ -61,6 +61,9 @@ builder.Services.AddSingleton<MarketDataBroker>();
 
 // Strategies
 builder.Services.AddSingleton<IStrategy, NoOpStrategy>();
+builder.Services.AddSingleton<IStrategy, BuyTheDipStrategy>();
+builder.Services.AddSingleton<IStrategy, MovingAverageCrossStrategy>();
+builder.Services.AddSingleton<IStrategy, DcaStrategy>();
 builder.Services.AddSingleton<StrategyRegistry>();
 
 // Hosted services
