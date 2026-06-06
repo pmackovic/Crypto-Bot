@@ -88,7 +88,10 @@ onBeforeUnmount(() => {
 
     <div class="grid-2">
       <div class="panel">
-        <div class="row" style="justify-content: space-between; align-items: center">
+        <div
+          class="row"
+          style="justify-content: space-between; align-items: center; margin-bottom: 12px"
+        >
           <h2 style="margin: 0">
             Trade {{ baseAsset }}
             <Tooltip
